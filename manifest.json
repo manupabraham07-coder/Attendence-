@@ -1,0 +1,17 @@
+{
+  "name": "ഡിപ്പാർട്മെന്റ് അറ്റൻഡൻസ്",
+  "short_name": "അറ്റൻഡൻസ്",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#28a745",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3588/3588658.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ഡിപ്പാർട്മെന്റ് അറ്റൻഡൻസ് ആപ്പ്</title>
+
+    <!-- PWA Settings -->
+    <meta name="theme-color" content="#28a745">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="അറ്റൻഡൻസ്">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3588/3588658.png">
+
+    <!-- Web App Manifest -->
+    <link rel="manifest" href="manifest.json">
+
+    <!-- SheetJS for Excel Download -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- jsPDF for PDF Download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
+        body { background: #f0f2f5; color: #333; padding: 12px; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+        .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #f0f0f0; padding-bottom: 12px; position: relative; }
+        .logo-container { margin-bottom: 10px; }
+        .logo { width: 75px; height: 75px; border-radius: 50%; object-fit: cover; border: 3px solid #28a745; padding: 2px; }
+        .hidden { display: none !important; }
+        
+        label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-top: 10px; margin-bottom: 4px; }
+        input, select, button { width: 100%; padding: 12px; margin: 4px 0 10px 0; border: 1px solid #cccccc; border-radius: 8px; font-size: 14px; outline: none; }
+        input:focus, select:focus { border-color: #28a745; box-shadow: 0 0 5px rgba(40,167,69,0.3); }
+        
+        button { background: #28a745; color: white; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #218838; }
+        .btn-danger { background: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+        .btn-secondary { background: #6c757d; }
+        .btn-secondary:hover { background: #5a6268; }
+        .btn-warning { background: #ffc107; color: #000; }
+        .btn-warning:hover { background: #e0a800; }
+        .btn-outline-danger { background: #fff; color: #dc3545; border: 1px solid #dc3545; }
+        .btn-outline-danger:hover { background: #dc3545; color: #fff; }
+        .btn-pdf { background: #17a2b8; }
+        .btn-pdf:hover { background: #138496; }
+        
+        .nav-tabs { display: flex; gap: 6px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; padding: 10px 4px; font-size: 12px; margin: 0; border-radius: 8px; text-align: center; white-space: nowrap; }
+        .tab-btn.active { background: #28a745; color: white; }
+        
+        .card { background: #fff; border: 1px solid #e2e8f0; padding: 12px; border-radius: 10px; margin-top: 10px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); position: relative; }
+        .card img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 1px solid #ccc; flex-shrink: 0; }
+        .card-info { flex-grow: 1; font-size: 13px; line-height: 1.4; }
+        .card-actions { display: flex; flex-direction: column; gap: 4px; }
+        .time-btn { width: auto; padding: 6px 12px; font-size: 12px; margin: 0; }
+        
+        .badge-absent { background: #ffebee; color: #c62828; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; border: 1px solid #ffcdd2; display: inline-block; margin-top: 4px; }
+        .badge-present { background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; border: 1px solid #c8e6c9; display: inline-block; margin-top: 4px; }
+
+        .dept-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; background: #fafafa; border-radius: 6px; margin-bottom: 6px; }
+        .dept-item button { width: auto; padding: 5px 10px; font-size: 12px; margin: 0 2px; }
+        
+        .time-picker-box { background: #eef2f5; padding: 12px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #dde3ea; }
+        .time-picker-grid { display: flex; gap: 8px; align-items: center; }
+        .live-clock { background: #ffffff; text-align: center; font-weight: bold; color: #28a745; }
+        .auto-note { font-size: 11px; color: #888; margin-top: 4px; }
+        
+        .emp-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; margin-top: 8px; background: #fdfdfd; border-radius: 8px; border: 1px solid #eee; }
+        .emp-item img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+        .emp-item-info { flex-grow: 1; margin-left: 10px; font-size: 13px; }
+        .emp-item button { width: auto; padding: 4px 8px; font-size: 11px; margin: 0 2px; }
+
+        .empty-msg { text-align: center; color: #777; padding: 20px 0; font-size: 14px; }
+        .filter-row { display: flex; gap: 8px; }
+        .filter-row > div { flex: 1; }
+        .export-btn-group { display: flex; flex-direction: column; gap: 6px; margin-top: 20px; }
+        .export-row { display: flex; gap: 8px; }
+        .export-row button { flex: 1; padding: 10px 6px; font-size: 11px; margin: 0; }
+        
+        /* PWA Install Banner */
+        .install-banner { background: #28a745; color: white; padding: 10px; border-radius: 8px; margin-bottom: 15px; text-align: center; font-size: 13px; display: none; }
+        .install-banner button { background: white; color: #28a745; border: none; font-weight: bold; padding: 6px 12px; border-radius: 6px; margin-top: 6px; cursor: pointer; width: auto; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- PWA Install Prompt -->
+    <div id="installBanner" class="install-banner">
+        📱 ഫോണിൽ ആപ്പായി ഇൻസ്റ്റാൾ ചെയ്യണോ?
+        <br><button onclick="installPWA()">Install App</button>
+    </div>
+
+    <!-- 1. PIN SCREEN -->
+    <div id="pin-screen" class="header" style="border:none; padding-top:20px;">
+        <div class="logo-container">
+            <img id="login-logo-img" src="https://via.placeholder.com/80?text=LOGO" alt="Logo" class="logo">
+        </div>
+        <h2>ഡിപ്പാർട്മെന്റ് അറ്റൻഡൻസ്</h2>
+        <p style="margin-top: 8px; color: #666; font-size:14px;">പ്രവേശിക്കാൻ PIN നൽകുക</p>
+        <div style="margin-top: 15px;">
+            <input type="password" id="pin-input" placeholder="PIN നൽകുക (Default: 1234)" maxlength="8" style="text-align: center; font-size: 18px; letter-spacing: 4px;">
+            <button onclick="checkPin()" style="padding: 14px; margin-top: 10px;">ലോഗിൻ</button>
+        </div>
+    </div>
+
+    <!-- 2. MAIN APP SCREEN -->
+    <div id="app-screen" class="hidden">
+        <div class="header">
+            <button onclick="logout()" class="btn-secondary" style="width: auto; padding: 4px 10px; font-size: 11px; position: absolute; right: 0; top: 0;">Logout</button>
+            <div class="logo-container">
+                <img id="app-logo-img" src="https://via.placeholder.com/80?text=LOGO" alt="Logo" class="logo">
+            </div>
+            <h2 id="app-title-display">സ്ഥാപനത്തിന്റെ പേര്</h2>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs">
+            <button id="btn-markTab" class="tab-btn active" onclick="showTab('markTab')">അറ്റൻഡൻസ്</button>
+            <button id="btn-addTab" class="tab-btn btn-secondary" onclick="showTab('addTab')">+ ആളുകൾ</button>
+            <button id="btn-deptTab" class="tab-btn btn-secondary" onclick="showTab('deptTab')">ഡിപ്പാർട്മെന്റുകൾ</button>
+            <button id="btn-settingsTab" class="tab-btn btn-secondary" onclick="showTab('settingsTab')">സെറ്റിംഗ്സ്</button>
+        </div>
+
+        <!-- TAB 1: MARK ATTENDANCE & EXPORT OPTIONS -->
+        <div id="markTab">
+            <div class="time-picker-box">
+                <label style="margin-top:0;">തീയതി തെരഞ്ഞെടുക്കുക:</label>
+                <div class="time-picker-grid">
+                    <input type="date" id="selectedDate" onchange="renderEmployees()" style="margin:0;">
+                    <input type="time" id="selectedTime" class="live-clock" readonly style="margin:0;">
+                </div>
+                <div class="auto-note">⏱️ IN / OUT ബട്ടൺ അമർത്തുമ്പോൾ, അമർത്തുന്ന നിമിഷത്തെ യഥാർത്ഥ സമയം ഓട്ടോമാറ്റിക്കായി രേഖപ്പെടുത്തും.</div>
+            </div>
+
+            <div class="filter-row">
+                <div>
+                    <label>ഡിപ്പാർട്മെന്റ്:</label>
+                    <select id="deptFilter" onchange="renderEmployees()">
+                        <!-- Dynamic Depts -->
+                    </select>
+                </div>
+                <div>
+                    <label>സ്റ്റാറ്റസ് ഫിൽട്ടർ:</label>
+                    <select id="statusFilter" onchange="renderEmployees()">
+                        <option value="ALL">എല്ലാവരും</option>
+                        <option value="PRESENT">Present ആയവർ</option>
+                        <option value="ABSENT">Absent ആയവർ</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="employee-list"></div>
+
+            <!-- DOWNLOAD BUTTONS (EXCEL & PDF) -->
+            <div class="export-btn-group">
+                <div class="export-row">
+                    <button onclick="exportToExcel('ALL')" class="btn-secondary">📊 അറ്റൻഡൻസ് Excel</button>
+                    <button onclick="exportToPDF('ALL')" class="btn-pdf">📄 അറ്റൻഡൻസ് PDF</button>
+                </div>
+                <div class="export-row">
+                    <button onclick="exportToExcel('ABSENT')" class="btn-outline-danger">❌ ആബ്‌സെന്റ് Excel</button>
+                    <button onclick="exportToPDF('ABSENT')" class="btn-danger">📄 ആബ്‌സെന്റ് PDF</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ADD / EDIT EMPLOYEE -->
+        <div id="addTab" class="hidden">
+            <h3 id="empFormTitle" style="margin-bottom: 10px;">പുതിയ ആളെ ചേർക്കുക</h3>
+            <input type="hidden" id="editEmpIndex" value="-1">
+            
+            <label>പേര് *</label>
+            <input type="text" id="empName" placeholder="മുഴുവൻ പേര്">
+            
+            <label>ID നമ്പർ *</label>
+            <input type="text" id="empId" placeholder="ID Number">
+            
+            <label>ഡിപ്പാർട്മെന്റ് *</label>
+            <select id="empDeptSelect"></select>
+            
+            <label>സ്ഥലം</label>
+            <input type="text" id="empPlace" placeholder="സ്ഥലം / വീട്ടുപേര്">
+            
+            <label>ഫോൺ നമ്പർ</label>
+            <input type="tel" id="empPhone" placeholder="Phone Number">
+            
+            <label>ഫോട്ടോ ചേർക്കുക</label>
+            <input type="file" id="empPhoto" accept="image/*">
+            
+            <button onclick="saveEmployee()" id="saveEmpBtn" style="margin-top:10px;">സേവ് ചെയ്യുക</button>
+            <button onclick="resetEmpForm()" id="cancelEmpBtn" class="btn-secondary hidden">Cancel Edit</button>
+
+            <hr style="margin: 20px 0; border:0; border-top: 1px solid #eee;">
+            <h3>രജിസ്റ്റർ ചെയ്ത ജീവനക്കാർ</h3>
+            <div id="registered-emp-list"></div>
+        </div>
+
+        <!-- TAB 3: MANAGE DEPARTMENTS -->
+        <div id="deptTab" class="hidden">
+            <h3 style="margin-bottom: 10px;">ഡിപ്പാർട്മെന്റുകൾ മാനേജ് ചെയ്യുക</h3>
+            
+            <label>പുതിയ ഡിപ്പാർട്മെന്റ് പേര്</label>
+            <input type="text" id="newDeptInput" placeholder="ഉദാഹരണത്തിന്: HR, Sales, IT">
+            <button onclick="addDepartment()">+ ചേർക്കുക (Add)</button>
+            
+            <div id="dept-list" style="margin-top: 15px;"></div>
+        </div>
+
+        <!-- TAB 4: SETTINGS (LOGO & PIN) -->
+        <div id="settingsTab" class="hidden">
+            <h3 style="margin-bottom: 10px;">ആപ്പ് സെറ്റിംഗ്സ്</h3>
+            
+            <label>സ്ഥാപനത്തിന്റെ പേര്</label>
+            <input type="text" id="settingOrgName" placeholder="സ്ഥാപനത്തിന്റെ പേര്">
+            
+            <label>ലോഗോ മാറ്റുക (Logo Image)</label>
+            <input type="file" id="settingLogo" accept="image/*">
+            
+            <label>ലോഗിൻ PIN മാറ്റി നൽകുക</label>
+            <input type="password" id="settingPin" placeholder="പുതിയ PIN" maxlength="8">
+            
+            <button onclick="saveSettings()" style="margin-top: 10px;">സേവ് ചെയ്യുക</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- PWA SETUP ---
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('installBanner').style.display = 'block';
+    });
+
+    function installPWA() {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then((choiceResult) => {
+                if (choiceResult.outcome === 'accepted') {
+                    document.getElementById('installBanner').style.display = 'none';
+                }
+                deferredPrompt = null;
+            });
+        }
+    }
+
+    // Register real Service Worker file (needed for GitHub Pages install)
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    // --- APP CORE LOGIC ---
+    let pinCode = localStorage.getItem('app_pin') || "1234";
+    let orgName = localStorage.getItem('app_org_name') || "സ്ഥാപനത്തിന്റെ പേര്";
+    let logoData = localStorage.getItem('app_logo') || "https://via.placeholder.com/80?text=LOGO";
+    let employees = JSON.parse(localStorage.getItem('employees')) || [];
+    let attendance = JSON.parse(localStorage.getItem('attendance')) || [];
+    let departments = JSON.parse(localStorage.getItem('departments')) || ["HR", "Sales", "Accounts", "IT"];
+
+    window.onload = function() {
+        document.getElementById('selectedDate').valueAsDate = new Date();
+        setCurrentTime();
+        // Live clock: keeps the time field updated automatically every second
+        setInterval(setCurrentTime, 1000);
+        loadSettingsToUI();
+    };
+
+    function setCurrentTime() {
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('selectedTime').value = `${hours}:${minutes}`;
+    }
+
+    // Returns the current real-world time as HH:MM, used at the exact
+    // moment IN/OUT is pressed so attendance always reflects the live time.
+    function getLiveTime() {
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        return `${hours}:${minutes}`;
+    }
+
+    function loadSettingsToUI() {
+        document.getElementById('app-title-display').innerText = orgName;
+        document.getElementById('settingOrgName').value = orgName;
+        document.getElementById('login-logo-img').src = logoData;
+        document.getElementById('app-logo-img').src = logoData;
+        document.getElementById('settingPin').value = pinCode;
+    }
+
+    function checkPin() {
+        const enteredPin = document.getElementById('pin-input').value;
+        if(enteredPin === pinCode) {
+            document.getElementById('pin-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+            updateDeptDropdowns();
+            renderEmployees();
+            renderRegisteredEmployees();
+            renderDepartments();
+        } else {
+            alert('തെറ്റായ PIN! വീണ്ടും ശ്രമിക്കുക.');
+        }
+    }
+
+    function logout() {
+        document.getElementById('pin-screen').classList.remove('hidden');
+        document.getElementById('app-screen').classList.add('hidden');
+        document.getElementById('pin-input').value = '';
+    }
+
+    function showTab(tabName) {
+        ['markTab', 'addTab', 'deptTab', 'settingsTab'].forEach(t => {
+            document.getElementById(t).classList.toggle('hidden', t !== tabName);
+            document.getElementById('btn-' + t).classList.toggle('active', t === tabName);
+            if(t !== tabName) {
+                document.getElementById('btn-' + t).classList.add('btn-secondary');
+            } else {
+                document.getElementById('btn-' + t).classList.remove('btn-secondary');
+            }
+        });
+
+        if(tabName === 'markTab') renderEmployees();
+        if(tabName === 'addTab') renderRegisteredEmployees();
+        if(tabName === 'deptTab') renderDepartments();
+    }
+
+    // --- DEPARTMENT FUNCTIONS ---
+    function renderDepartments() {
+        const listDiv = document.getElementById('dept-list');
+        listDiv.innerHTML = '';
+        if(departments.length === 0) {
+            listDiv.innerHTML = '<div class="empty-msg">ഡിപ്പാർട്മെന്റുകൾ ഒന്നും ചേർത്തിട്ടില്ല</div>';
+            return;
+        }
+        departments.forEach((dept, index) => {
+            const item = document.createElement('div');
+            item.className = 'dept-item';
+            item.innerHTML = `
+                <span><strong>${dept}</strong></span>
+                <div>
+                    <button class="btn-warning" onclick="editDepartment(${index})">Edit</button>
+                    <button class="btn-danger" onclick="deleteDepartment(${index})">Delete</button>
+                </div>
+            `;
+            listDiv.appendChild(item);
+        });
+    }
+
+    function addDepartment() {
+        const nameInput = document.getElementById('newDeptInput');
+        const name = nameInput.value.trim();
+        if(!name) return alert('ഡിപ്പാർട്മെന്റിന്റെ പേര് നൽകുക!');
+        if(departments.includes(name)) return alert('ഈ ഡിപ്പാർട്മെന്റ് നിലവിലുണ്ട്!');
+        
+        departments.push(name);
+        saveDeptData();
+        nameInput.value = '';
+        alert('ഡിപ്പാർട്മെന്റ് വിജയകരമായി ചേർത്തു!');
+    }
+
+    function editDepartment(index) {
+        const oldName = departments[index];
+        const newName = prompt('പുതിയ പേര് നൽകുക:', oldName);
+        if(newName && newName.trim() !== '') {
+            const trimmed = newName.trim();
+            departments[index] = trimmed;
+            employees.forEach(emp => {
+                if(emp.dept === oldName) emp.dept = trimmed;
+            });
+            localStorage.setItem('employees', JSON.stringify(employees));
+            saveDeptData();
+        }
+    }
+
+    function deleteDepartment(index) {
+        if(confirm('തീർച്ചയാണോ? ഈ ഡിപ്പാർട്മെന്റ് ഒഴിവാക്കണോ?')) {
+            departments.splice(index, 1);
+            saveDeptData();
+        }
+    }
+
+    function saveDeptData() {
+        localStorage.setItem('departments', JSON.stringify(departments));
+        renderDepartments();
+        updateDeptDropdowns();
+    }
+
+    function updateDeptDropdowns() {
+        const filterSelect = document.getElementById('deptFilter');
+        const empDeptSelect = document.getElementById('empDeptSelect');
+        const currentFilter = filterSelect.value || "ALL";
+
+        filterSelect.innerHTML = '<option value="ALL">എല്ലാ ഡിപ്പാർട്മെന്റും</option>';
+        empDeptSelect.innerHTML = '';
+
+        departments.forEach(dept => {
+            filterSelect.innerHTML += `<option value="${dept}">${dept}</option>`;
+            empDeptSelect.innerHTML += `<option value="${dept}">${dept}</option>`;
+        });
+
+        filterSelect.value = departments.includes(currentFilter) ? currentFilter : "ALL";
+    }
+
+    // --- EMPLOYEE FUNCTIONS ---
+    function saveEmployee() {
+        const name = document.getElementById('empName').value.trim();
+        const id = document.getElementById('empId').value.trim();
+        const dept = document.getElementById('empDeptSelect').value;
+        const place = document.getElementById('empPlace').value.trim();
+        const phone = document.getElementById('empPhone').value.trim();
+        const photoInput = document.getElementById('empPhoto');
+        const editIndex = parseInt(document.getElementById('editEmpIndex').value);
+
+        if(!name || !id) return alert('പേരും ID യും നിർബന്ധമാണ്!');
+        if(!dept) return alert('ദയവായി ഒരു ഡിപ്പാർട്മെന്റ് സെലക്ട് ചെയ്യുക!');
+
+        const processSave = (photoUrl) => {
+            if(editIndex >= 0) {
+                const oldPhoto = employees[editIndex].photo;
+                employees[editIndex] = { 
+                    id, name, dept, place, phone, 
+                    photo: photoUrl || oldPhoto || 'https://via.placeholder.com/50' 
+                };
+                alert('വിവരങ്ങൾ അപ്‌ഡേറ്റ് ചെയ്തു!');
+            } else {
+                if(employees.some(e => e.id === id)) {
+                    return alert('ഈ ID നമ്പറിൽ ഒരു വ്യക്തി നിലവിലുണ്ട്!');
+                }
+                employees.push({ 
+                    id, name, dept, place, phone, 
+                    photo: photoUrl || 'https://via.placeholder.com/50' 
+                });
+                alert('ആളെ വിജയകരമായി ചേർത്തു!');
+            }
+
+            localStorage.setItem('employees', JSON.stringify(employees));
+            resetEmpForm();
+            renderRegisteredEmployees();
+            renderEmployees();
+        };
+
+        if(photoInput.files && photoInput.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => processSave(e.target.result);
+            reader.readAsDataURL(photoInput.files[0]);
+        } else {
+            processSave(null);
+        }
+    }
+
+    function editEmployee(index) {
+        const emp = employees[index];
+        document.getElementById('empName').value = emp.name;
+        document.getElementById('empId').value = emp.id;
+        document.getElementById('empDeptSelect').value = emp.dept;
+        document.getElementById('empPlace').value = emp.place || '';
+        document.getElementById('empPhone').value = emp.phone || '';
+        document.getElementById('editEmpIndex').value = index;
+
+        document.getElementById('empFormTitle').innerText = "വിവരങ്ങൾ എഡിറ്റ് ചെയ്യുക";
+        document.getElementById('saveEmpBtn').innerText = "അപ്‌ഡേറ്റ് ചെയ്യുക";
+        document.getElementById('cancelEmpBtn').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteEmployee(index) {
+        if(confirm('ഈ ജീവനക്കാരനെ ലിസ്റ്റിൽ നിന്നും പൂർണ്ണമായി ഒഴിവാക്കണോ?')) {
+            employees.splice(index, 1);
+            localStorage.setItem('employees', JSON.stringify(employees));
+            renderRegisteredEmployees();
+            renderEmployees();
+        }
+    }
+
+    function resetEmpForm() {
+        document.getElementById('empName').value = '';
+        document.getElementById('empId').value = '';
+        document.getElementById('empPlace').value = '';
+        document.getElementById('empPhone').value = '';
+        document.getElementById('empPhoto').value = '';
+        document.getElementById('editEmpIndex').value = '-1';
+
+        document.getElementById('empFormTitle').innerText = "പുതിയ ആളെ ചേർക്കുക";
+        document.getElementById('saveEmpBtn').innerText = "സേവ് ചെയ്യുക";
+        document.getElementById('cancelEmpBtn').classList.add('hidden');
+    }
+
+    function renderRegisteredEmployees() {
+        const listDiv = document.getElementById('registered-emp-list');
+        listDiv.innerHTML = '';
+
+        if(employees.length === 0) {
+            listDiv.innerHTML = '<div class="empty-msg">ആരും രജിസ്റ്റർ ചെയ്തിട്ടില്ല</div>';
+            return;
+        }
+
+        employees.forEach((emp, index) => {
+            const item = document.createElement('div');
+            item.className = 'emp-item';
+            item.innerHTML = `
+                <img src="${emp.photo}">
+                <div class="emp-item-info">
+                    <strong>${emp.name}</strong> (${emp.dept})<br>
+                    <small>ID: ${emp.id} | ${emp.phone || 'No Phone'}</small>
+                </div>
+                <div>
+                    <button class="btn-warning" onclick="editEmployee(${index})">Edit</button>
+                    <button class="btn-danger" onclick="deleteEmployee(${index})">Delete</button>
+                </div>
+            `;
+            listDiv.appendChild(item);
+        });
+    }
+
+    // --- ATTENDANCE & ABSENT LIST RENDER ---
+    function renderEmployees() {
+        const listDiv = document.getElementById('employee-list');
+        const deptFilter = document.getElementById('deptFilter').value;
+        const statusFilter = document.getElementById('statusFilter').value;
+        const selectedDate = document.getElementById('selectedDate').value;
+        listDiv.innerHTML = '';
+
+        if(employees.length === 0) {
+            listDiv.innerHTML = '<div class="empty-msg">ജീവനക്കാരുടെ ലിസ്റ്റ് ലഭ്യമല്ല. ആദ്യം ആളുകളെ രജിസ്റ്റർ ചെയ്യുക.</div>';
+            return;
+        }
+
+        let filtered = deptFilter === 'ALL' ? employees : employees.filter(e => e.dept === deptFilter);
+
+        if (statusFilter !== 'ALL') {
+            filtered = filtered.filter(emp => {
+                const rec = attendance.find(a => a.id === emp.id && a.date === selectedDate);
+                const isPresent = rec && rec.inTime;
+                return statusFilter === 'PRESENT' ? isPresent : !isPresent;
+            });
+        }
+
+        if(filtered.length === 0) {
+            listDiv.innerHTML = '<div class="empty-msg">തിരഞ്ഞെടുത്ത ഫിൽട്ടറിൽ ആളുകൾ ഒന്നുമില്ല</div>';
+            return;
+        }
+
+        filtered.forEach(emp => {
+            const record = attendance.find(a => a.id === emp.id && a.date === selectedDate) || {};
+            const isAbsent = !record.inTime;
+
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <img src="${emp.photo}">
+                <div class="card-info">
+                    <strong>${emp.name}</strong><br>
+                    <small>ID: ${emp.id} | Dept: <b>${emp.dept}</b></small><br>
+                    <small style="color:#666;">${emp.place ? emp.place + ' | ' : ''}${emp.phone || ''}</small><br>
+                    ${isAbsent ? '<span class="badge-absent">ABSENT</span>' : '<span class="badge-present">PRESENT</span>'}
+                </div>
+                <div class="card-actions">
+                    <button class="time-btn" onclick="markAttendance('${emp.id}', 'IN')">IN: ${record.inTime || '--:--'}</button>
+                    <button class="time-btn btn-danger" onclick="markAttendance('${emp.id}', 'OUT')">OUT: ${record.outTime || '--:--'}</button>
+                </div>
+            `;
+            listDiv.appendChild(card);
+        });
+    }
+
+    function markAttendance(id, type) {
+        const selectedDate = document.getElementById('selectedDate').value;
+        // Always capture the real, live time at the exact moment the
+        // button is pressed — no manual time entry needed.
+        const liveTime = getLiveTime();
+
+        if(!selectedDate) return alert('തീയതി സെലക്ട് ചെയ്യുക!');
+
+        let record = attendance.find(a => a.id === id && a.date === selectedDate);
+        if(!record) {
+            const emp = employees.find(e => e.id === id);
+            record = { 
+                date: selectedDate, 
+                id: emp.id, 
+                name: emp.name, 
+                dept: emp.dept, 
+                place: emp.place || '', 
+                phone: emp.phone || '', 
+                inTime: '', 
+                outTime: '' 
+            };
+            attendance.push(record);
+        }
+
+        if(type === 'IN') record.inTime = liveTime;
+        if(type === 'OUT') record.outTime = liveTime;
+
+        localStorage.setItem('attendance', JSON.stringify(attendance));
+        renderEmployees();
+    }
+
+    // --- EXCEL EXPORT ---
+    function exportToExcel(mode) {
+        const selectedDate = document.getElementById('selectedDate').value;
+        if(!selectedDate) return alert('തീയതി സെലക്ട് ചെയ്യുക!');
+
+        let exportData = [];
+
+        if (mode === 'ABSENT') {
+            const absentList = employees.filter(emp => {
+                const rec = attendance.find(a => a.id === emp.id && a.date === selectedDate);
+                return !rec || !rec.inTime;
+            });
+
+            if (absentList.length === 0) return alert('ഈ തീയതിയിൽ ആരും ആബ്‌സെന്റ് അല്ല!');
+
+            exportData = absentList.map(emp => ({
+                "Date": selectedDate,
+                "Employee ID": emp.id,
+                "Name": emp.name,
+                "Department": emp.dept,
+                "Place": emp.place || '',
+                "Phone Number": emp.phone || '',
+                "Status": "ABSENT"
+            }));
+        } else {
+            if(attendance.length === 0) return alert('ഡാറ്റയൊന്നും രേഖപ്പെടുത്തിയിട്ടില്ല!');
+            
+            exportData = attendance.map(item => ({
+                "Date": item.date,
+                "Employee ID": item.id,
+                "Name": item.name,
+                "Department": item.dept,
+                "Place": item.place,
+                "Phone Number": item.phone,
+                "In Time": item.inTime || 'N/A',
+                "Out Time": item.outTime || 'N/A',
+                "Status": item.inTime ? "PRESENT" : "ABSENT"
+            }));
+        }
+
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        const sheetName = mode === 'ABSENT' ? "Absent_List" : "Attendance_Report";
+        XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+        
+        const fileName = `${sheetName}_${selectedDate}.xlsx`;
+        XLSX.writeFile(workbook, fileName);
+    }
+
+    // --- PDF EXPORT FUNCTION ---
+    function exportToPDF(mode) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const selectedDate = document.getElementById('selectedDate').value;
+
+        if (!selectedDate) return alert('തീയതി സെലക്ട് ചെയ്യുക!');
+
+        let reportTitle = mode === 'ABSENT' ? `Absent List - Date: ${selectedDate}` : `Attendance Report - Date: ${selectedDate}`;
+        let tableData = [];
+        let headers = [];
+
+        if (mode === 'ABSENT') {
+            const absentList = employees.filter(emp => {
+                const rec = attendance.find(a => a.id === emp.id && a.date === selectedDate);
+                return !rec || !rec.inTime;
+            });
+
+            if (absentList.length === 0) return alert('ഈ തീയതിയിൽ ആരും ആബ്‌സെന്റ് അല്ല!');
+
+            headers = [["#", "ID", "Name", "Department", "Phone", "Status"]];
+            tableData = absentList.map((emp, i) => [
+                i + 1,
+                emp.id,
+                emp.name,
+                emp.dept,
+                emp.phone || 'N/A',
+                'ABSENT'
+            ]);
+        } else {
+            if (employees.length === 0) return alert('ജീവനക്കാരുടെ ലിസ്റ്റ് ലഭ്യമല്ല!');
+
+            headers = [["#", "ID", "Name", "Department", "In Time", "Out Time", "Status"]];
+            tableData = employees.map((emp, i) => {
+                const rec = attendance.find(a => a.id === emp.id && a.date === selectedDate) || {};
+                return [
+                    i + 1,
+                    emp.id,
+                    emp.name,
+                    emp.dept,
+                    rec.inTime || '--:--',
+                    rec.outTime || '--:--',
+                    rec.inTime ? 'PRESENT' : 'ABSENT'
+                ];
+            });
+        }
+
+        doc.setFontSize(16);
+        doc.text(orgName, 14, 15);
+        doc.setFontSize(11);
+        doc.text(reportTitle, 14, 23);
+
+        doc.autoTable({
+            startY: 28,
+            head: headers,
+            body: tableData,
+            theme: 'grid',
+            headStyles: { fillColor: mode === 'ABSENT' ? [220, 53, 69] : [40, 167, 69] },
+        });
+
+        const fileName = mode === 'ABSENT' ? `Absent_List_${selectedDate}.pdf` : `Attendance_Report_${selectedDate}.pdf`;
+        doc.save(fileName);
+    }
+
+    // --- SETTINGS FUNCTIONS ---
+    function saveSettings() {
+        const newOrgName = document.getElementById('settingOrgName').value.trim();
+        const newPin = document.getElementById('settingPin').value.trim();
+        const logoInput = document.getElementById('settingLogo');
+
+        if(newOrgName) {
+            orgName = newOrgName;
+            localStorage.setItem('app_org_name', orgName);
+        }
+
+        if(newPin) {
+            pinCode = newPin;
+            localStorage.setItem('app_pin', pinCode);
+        }
+
+        if(logoInput.files && logoInput.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                logoData = e.target.result;
+                localStorage.setItem('app_logo', logoData);
+                loadSettingsToUI();
+                alert('സെറ്റിംഗ്സ് വിജയകരമായി സേവ് ചെയ്തു!');
+            };
+            reader.readAsDataURL(logoInput.files[0]);
+        } else {
+            loadSettingsToUI();
+            alert('സെറ്റിംഗ്സ് വിജയകരമായി സേവ് ചെയ്തു!');
+        }
+    }
+</script>
+</body>
+</html>
