@@ -68,6 +68,12 @@
         .time-picker-grid { display: flex; gap: 8px; align-items: center; }
         .live-clock { background: #ffffff; text-align: center; font-weight: bold; color: #28a745; }
         .auto-note { font-size: 11px; color: #888; margin-top: 4px; }
+        .bulk-punch-box { display: flex; gap: 8px; margin-top: 4px; }
+        .bulk-punch-box button { flex: 1; padding: 12px 6px; font-size: 13px; margin: 0; }
+        .btn-bulk-in { background: #1e7e34; }
+        .btn-bulk-in:hover { background: #17652b; }
+        .btn-bulk-out { background: #a71d2a; }
+        .btn-bulk-out:hover { background: #86151f; }
         
         .emp-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; margin-top: 8px; background: #fdfdfd; border-radius: 8px; border: 1px solid #eee; }
         .emp-item img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
@@ -152,6 +158,11 @@
                         <option value="ABSENT">Absent ആയവർ</option>
                     </select>
                 </div>
+            </div>
+
+            <div class="bulk-punch-box">
+                <button class="btn-bulk-in" onclick="bulkPunch('IN')">✅ എല്ലാവരെയും Punch IN ചെയ്യുക</button>
+                <button class="btn-bulk-out" onclick="bulkPunch('OUT')">🔴 എല്ലാവരെയും Punch OUT ചെയ്യുക</button>
             </div>
 
             <div id="employee-list"></div>
@@ -520,17 +531,10 @@
     }
 
     // --- ATTENDANCE & ABSENT LIST RENDER ---
-    function renderEmployees() {
-        const listDiv = document.getElementById('employee-list');
+    function getFilteredEmployees() {
         const deptFilter = document.getElementById('deptFilter').value;
         const statusFilter = document.getElementById('statusFilter').value;
         const selectedDate = document.getElementById('selectedDate').value;
-        listDiv.innerHTML = '';
-
-        if(employees.length === 0) {
-            listDiv.innerHTML = '<div class="empty-msg">ജീവനക്കാരുടെ ലിസ്റ്റ് ലഭ്യമല്ല. ആദ്യം ആളുകളെ രജിസ്റ്റർ ചെയ്യുക.</div>';
-            return;
-        }
 
         let filtered = deptFilter === 'ALL' ? employees : employees.filter(e => e.dept === deptFilter);
 
@@ -541,6 +545,21 @@
                 return statusFilter === 'PRESENT' ? isPresent : !isPresent;
             });
         }
+
+        return filtered;
+    }
+
+    function renderEmployees() {
+        const listDiv = document.getElementById('employee-list');
+        const selectedDate = document.getElementById('selectedDate').value;
+        listDiv.innerHTML = '';
+
+        if(employees.length === 0) {
+            listDiv.innerHTML = '<div class="empty-msg">ജീവനക്കാരുടെ ലിസ്റ്റ് ലഭ്യമല്ല. ആദ്യം ആളുകളെ രജിസ്റ്റർ ചെയ്യുക.</div>';
+            return;
+        }
+
+        const filtered = getFilteredEmployees();
 
         if(filtered.length === 0) {
             listDiv.innerHTML = '<div class="empty-msg">തിരഞ്ഞെടുത്ത ഫിൽട്ടറിൽ ആളുകൾ ഒന്നുമില്ല</div>';
@@ -599,6 +618,44 @@
 
         localStorage.setItem('attendance', JSON.stringify(attendance));
         renderEmployees();
+    }
+
+    // Punch IN/OUT for every employee currently shown in the list
+    // (respects the Department / Status filters selected above) in one click.
+    function bulkPunch(type) {
+        const selectedDate = document.getElementById('selectedDate').value;
+        if(!selectedDate) return alert('തീയതി സെലക്ട് ചെയ്യുക!');
+
+        const targets = getFilteredEmployees();
+        if(targets.length === 0) return alert('Punch ചെയ്യാൻ ആരും ലിസ്റ്റിൽ ഇല്ല!');
+
+        const actionLabel = type === 'IN' ? 'Punch IN' : 'Punch OUT';
+        if(!confirm(`തിരഞ്ഞെടുത്ത ${targets.length} പേരെയും ${actionLabel} ചെയ്യണോ?`)) return;
+
+        const liveTime = getLiveTime();
+
+        targets.forEach(emp => {
+            let record = attendance.find(a => a.id === emp.id && a.date === selectedDate);
+            if(!record) {
+                record = {
+                    date: selectedDate,
+                    id: emp.id,
+                    name: emp.name,
+                    dept: emp.dept,
+                    place: emp.place || '',
+                    phone: emp.phone || '',
+                    inTime: '',
+                    outTime: ''
+                };
+                attendance.push(record);
+            }
+            if(type === 'IN') record.inTime = liveTime;
+            if(type === 'OUT') record.outTime = liveTime;
+        });
+
+        localStorage.setItem('attendance', JSON.stringify(attendance));
+        renderEmployees();
+        alert(`${targets.length} പേരെ ${actionLabel} ചെയ്തു (സമയം: ${liveTime})`);
     }
 
     // --- EXCEL EXPORT ---
